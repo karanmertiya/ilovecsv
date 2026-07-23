@@ -21,7 +21,7 @@ function App() {
     formData.append('file', file);
 
     try {
-      const response = await fetch('http://localhost:5000/api/extract', {
+      const response = await fetch('https://extractify-egdeafaudeh8frbd.eastasia-01.azurewebsites.net/api/extract', {
         method: 'POST',
         body: formData,
       });
