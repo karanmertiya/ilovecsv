@@ -1,24 +1,13 @@
 FROM python:3.11-slim
 
-# Set the working directory
 WORKDIR /app
+ENV PYTHONUNBUFFERED=1 PYTHONDONTWRITEBYTECODE=1
 
-# Copy the requirements file and install dependencies
 COPY requirements.txt .
 RUN pip install --no-cache-dir -r requirements.txt
 
-# Copy the rest of the application code
-COPY app.py .
-COPY extraction_engine.py .
-COPY auto_detector.py .
-# (Copy any other required backend files)
+COPY app.py extraction_engine.py ./
 
-# Expose the port Flask runs on
 EXPOSE 5000
 
-# Set environment variables for production
-ENV FLASK_APP=app.py
-ENV FLASK_ENV=production
-
-# Run the application
-CMD ["flask", "run", "--host=0.0.0.0", "--port=5000"]
+CMD ["sh", "-c", "exec gunicorn --bind 0.0.0.0:${PORT:-5000} --workers ${WEB_CONCURRENCY:-2} --timeout 120 --access-logfile - --error-logfile - app:app"]

@@ -47,7 +47,7 @@ const FileUpload = ({ onUpload, isLoading, error }) => {
           type="file" 
           id="file-upload" 
           className="file-input"
-          accept=".pdf,.txt"
+          accept=".pdf,application/pdf"
           onChange={handleChange}
           disabled={isLoading}
         />

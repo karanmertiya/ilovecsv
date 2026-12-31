@@ -1,13 +1,13 @@
 import React, { useState } from 'react';
 
-const TransformBuilder = ({ onComplete }) => {
+const TransformBuilder = ({ onComplete, onBack, error }) => {
   const [calcFields, setCalcFields] = useState([]);
   const [calcName, setCalcName] = useState('');
   const [calcExpr, setCalcExpr] = useState('');
 
   const addCalcField = () => {
-    if (calcName && calcExpr) {
-      setCalcFields([...calcFields, { name: calcName, expr: calcExpr }]);
+    if (calcName.trim() && calcExpr.trim()) {
+      setCalcFields([...calcFields, { name: calcName.trim(), expr: calcExpr.trim() }]);
       setCalcName('');
       setCalcExpr('');
     }
@@ -15,8 +15,8 @@ const TransformBuilder = ({ onComplete }) => {
 
   return (
     <div className="glass-panel" style={{ padding: '2rem', maxWidth: '800px', margin: '0 auto', marginTop: '2rem' }}>
-      <h2>4. Calculations & Logic</h2>
-      <p className="instruction">Define new variables based on math or logical conditions.</p>
+      <h2>Calculated columns</h2>
+      <p className="instruction">Optional arithmetic using field names in braces, such as {'{total_obt} / {max_marks} * 100'}.</p>
       
       <div style={{ display: 'grid', gap: '1rem', marginTop: '2rem' }}>
         <input 
@@ -29,7 +29,7 @@ const TransformBuilder = ({ onComplete }) => {
         <input 
           type="text" 
           className="styled-input" 
-          placeholder="Formula (e.g. {marks_obt} / {total_marks} * 100 OR IF {marks_obt} < 35 THEN 'FAIL' ELSE 'PASS')"
+          placeholder="Formula (e.g. {total_obt} / {max_marks} * 100)"
           value={calcExpr}
           onChange={e => setCalcExpr(e.target.value)}
         />
@@ -44,13 +44,16 @@ const TransformBuilder = ({ onComplete }) => {
             <li key={i}>
               <span className="var-name">{c.name}</span>
               <span className="var-expr">{c.expr}</span>
+              <button className="btn-secondary" onClick={() => setCalcFields(prev => prev.filter((_, index) => index !== i))}>Remove</button>
             </li>
           ))}
         </ul>
       )}
 
-      <button className="btn-primary" style={{ width: '100%', marginTop: '2rem' }} onClick={() => onComplete(calcFields)}>
-        Generate Dashboard 🚀
+      {error && <p role="alert">{error}</p>}
+      <button className="btn-secondary" onClick={onBack}>Back</button>{' '}
+      <button className="btn-primary" onClick={() => onComplete(calcFields)}>
+        Preview CSV
       </button>
     </div>
   );

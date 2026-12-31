@@ -1,5 +1,6 @@
 import pandas as pd
 import io
+import os
 import re
 import csv
 import pdfplumber
@@ -19,7 +20,7 @@ def parse_subject_line(line):
     rest = line[:end_match.start()].strip()
     
     # The rightmost part of this block will be 4 or 5 numbers (Max, Min, Obt, [Int], Total)
-    nums_pattern = r"((?:\s+\d{1,3}|ABS){4,5})$"
+    nums_pattern = r"((?:\s+(?:\d{1,3}|ABS)){4,5})$"
     nums_match = re.search(nums_pattern, rest)
     if not nums_match:
         return None
@@ -37,6 +38,8 @@ def parse_subject_line(line):
         
     # The remainder is Code and Subject Name
     code_name = rest[:nums_match.start()].strip()
+    if not code_name.split():
+        return None
     code = code_name.split()[0]
     subj_name = " ".join(code_name.split()[1:])
     
@@ -129,6 +132,9 @@ def coerce_and_clean_data(extracted_dicts):
             
     # 3. Aggressive Type Coercion
     for col in df.columns:
+        # Identifiers may contain leading zeros and must remain text.
+        if col in {"roll_no", "enrollment_no", "subject_code", "candidate_name", "subject_name", "grade", "result"}:
+            continue
         # Skip if all null
         if df[col].isna().all():
             continue
@@ -170,17 +176,24 @@ def generate_pristine_csv(df):
     df.to_csv(output, index=False, quoting=csv.QUOTE_MINIMAL, encoding='utf-8')
     return output.getvalue()
 
+def extract_pdf_records(file_bytes):
+    max_pages = max(1, int(os.getenv("MAX_PDF_PAGES", "100")))
+    with pdfplumber.open(io.BytesIO(file_bytes)) as pdf:
+        if not pdf.pages:
+            raise ValueError("The PDF has no pages.")
+        if len(pdf.pages) > max_pages:
+            raise ValueError(f"This PDF has more than the {max_pages}-page limit.")
+        return [
+            record
+            for page in pdf.pages
+            for record in extract_comprehensive(page)
+        ]
+
 def process_file(file_bytes, file_name):
     """Main pipeline function."""
-    extracted_dicts = []
-    
-    if file_name.lower().endswith('.pdf'):
-        with pdfplumber.open(io.BytesIO(file_bytes)) as pdf:
-            for page in pdf.pages:
-                extracted_dicts.extend(extract_comprehensive(page))
-    else:
-        # Generic fallback for text files (not currently used for the University PDF)
-        pass
+    if not isinstance(file_name, str) or not file_name.lower().endswith('.pdf'):
+        raise ValueError("Only marksheet PDFs are supported")
+    extracted_dicts = extract_pdf_records(file_bytes)
         
     # 3. Type Coercion & Cleaning
     clean_df = coerce_and_clean_data(extracted_dicts)
@@ -191,13 +204,10 @@ def process_file(file_bytes, file_name):
     return csv_string
 
 def process_file_json(file_bytes, file_name):
-    extracted_dicts = []
-    
-    if file_name.lower().endswith('.pdf'):
-        with pdfplumber.open(io.BytesIO(file_bytes)) as pdf:
-            for page in pdf.pages:
-                extracted_dicts.extend(extract_comprehensive(page))
-                
+    if not isinstance(file_name, str) or not file_name.lower().endswith('.pdf'):
+        raise ValueError("Only marksheet PDFs are supported")
+    extracted_dicts = extract_pdf_records(file_bytes)
+
     clean_df = coerce_and_clean_data(extracted_dicts)
     clean_df = clean_df.replace({pd.NA: None})
     import numpy as np

@@ -1,41 +1,55 @@
-# Azure Deployment Guide for ilovecsv.xyz
+# Extractify deployment guide
 
-Since you have $9,000 in Azure credits, this guide will walk you through deploying your Cognitive ETL app professionally.
+Extractify has three deployment paths: a Flask API, a Vite frontend, and an optional Azure Functions blob trigger. The first two make up the interactive web app; the blob trigger is separate.
 
-## Step 1: Deploy the Backend (Extraction Engine) to Azure App Service
-We will deploy the Python backend using a Docker container to ensure it runs exactly the same in the cloud as it does locally.
+## Render API + Vercel frontend
 
-1. **Push to GitHub**: Make sure this entire project is pushed to a GitHub repository.
-2. **Azure Portal**: Go to the Azure Portal and search for **App Services**. Click **Create -> Web App**.
-3. **Configuration**:
-   - **Resource Group**: Create a new one (e.g., `ilovecsv-rg`).
-   - **Name**: `ilovecsv-api` (This will make your URL `ilovecsv-api.azurewebsites.net`).
-   - **Publish**: Select **Docker Container**.
-   - **Operating System**: Linux.
-   - **Pricing Plan**: Since you have credits, pick a **Premium V3** or **Standard** plan to handle heavy PDF processing quickly. Do not pick Free.
-4. **Docker Settings**: Connect your GitHub account and point it to the `Dockerfile` we just created.
-5. Click **Review + create**. Azure will automatically build your Docker container and host the API.
+### Render
 
-## Step 2: Deploy the Frontend to Azure Static Web Apps
-1. **Azure Portal**: Search for **Static Web Apps**. Click **Create**.
-2. **Configuration**:
-   - **Name**: `ilovecsv-frontend`.
-   - **Plan type**: **Standard** (for enterprise features like custom domains).
-   - **Source**: Select **GitHub** and authorize.
-3. **Build Details**:
-   - **Build Presets**: React.
-   - **App location**: `/frontend` (Since the React app is inside the frontend folder).
-   - **Output location**: `dist`
-4. Click **Review + create**. Azure will automatically create a GitHub Action in your repo that builds and deploys your React UI globally!
+Create a Render Blueprint from the repository root so Render reads `render.yaml`. It installs `requirements.txt`, starts the Flask API with Gunicorn on Render's `PORT`, and checks `/health`.
 
-## Step 3: Link them together
-1. Open `frontend/src/App.jsx` in your code.
-2. Find the line: `fetch('http://localhost:5000/api/extract'...)`
-3. Change `http://localhost:5000` to your new Azure App Service URL (e.g., `https://ilovecsv-api.azurewebsites.net`).
-4. Commit and push to GitHub. The Azure Static Web App will automatically rebuild and deploy the update!
+Set `CORS_ORIGINS` in the Render service environment to the exact deployed frontend origin, for example:
 
-## Step 4: Map your Domain (ilovecsv.xyz)
-1. Go to your Static Web App in the Azure Portal.
-2. Click **Custom domains** on the left menu -> **Add custom domain**.
-3. Enter `www.ilovecsv.xyz` and follow the instructions to copy the CNAME record into your domain registrar (GoDaddy, Namecheap, etc.).
-4. Azure will automatically provision a free SSL certificate for you.
+```text
+https://your-extractify.vercel.app
+```
+
+For more than one origin, separate the origins with commas. Do not add a trailing slash. The upload limit defaults to 15 MB and the PDF page limit defaults to 100; the Blueprint sets both explicitly.
+
+### Vercel
+
+Create a separate Vercel project for this repository and set **Root Directory** to `frontend`. Vercel detects Vite and uses the `dist` output directory. Set this environment variable for Production and Preview:
+
+```text
+VITE_API_URL=https://YOUR-RENDER-SERVICE.onrender.com
+```
+
+Deploy or redeploy after changing it. The value is public and is inserted into the frontend at build time; never place API secrets in a `VITE_*` variable.
+
+After Vercel gives you the frontend URL, make sure the same origin is present in Render's `CORS_ORIGINS` setting and redeploy the API if you changed it.
+
+## Azure App Service container + static frontend
+
+### API container
+
+Deploy the repository's root `Dockerfile` to a Linux custom-container App Service. The container starts Gunicorn and listens on port 5000 unless the platform supplies `PORT`.
+
+In **App Service → Settings → Environment variables**, set:
+
+- `WEBSITES_PORT=5000` so App Service routes to the container port.
+- `CORS_ORIGINS=https://YOUR-FRONTEND-DOMAIN`.
+- `MAX_UPLOAD_MB=15` and `MAX_PDF_PAGES=100` if you want the documented defaults.
+
+The app does not store uploaded PDFs on disk. It processes them in memory and returns extracted data to the browser.
+
+### Static frontend
+
+Deploy the `frontend` directory to Azure Static Web Apps with app location `frontend`, build command `npm ci && npm run build`, and output location `dist`. Set `VITE_API_URL` to the App Service API origin in the GitHub Actions build environment so Vite can embed it in the generated site.
+
+## Optional Azure Functions blob trigger
+
+`function_app.py` runs separately from the Flask API. Deploy the repository as a Python Azure Functions app, keep the root `requirements.txt`, and configure `AzureWebJobsStorage`. Create the `raw-data` and `cleaned-data` containers in that storage account. Uploading a supported PDF to `raw-data` writes its CSV result under `cleaned-data`.
+
+## Local configuration
+
+Copy the root `.env.example` to `.env` for API settings. Copy `frontend/.env.example` to `frontend/.env.local` for the browser API address. Do not commit the `.env` or `.env.local` copies.
