@@ -40,3 +40,10 @@ cd frontend && npm test && npm run build
 ```
 
 The backend upload endpoint is `POST /api/extract`; `GET /health` is the deployment health check. Uploads are limited by `MAX_UPLOAD_MB` (default 15 MB), and PDFs are limited by `MAX_PDF_PAGES` (default 100).
+
+
+## Live Demo
+
+- **Frontend:** https://ilovecsv-htzm.onrender.com
+- **Backend Health:** https://extractify-api-lmp4.onrender.com/health
+- *Note: Hosted on Render free tier—first load may take ~30–60s while the server wakes up.*
