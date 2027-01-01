@@ -47,3 +47,5 @@ The backend upload endpoint is `POST /api/extract`; `GET /health` is the deploym
 - **Frontend:** https://ilovecsv-htzm.onrender.com
 - **Backend Health:** https://extractify-api-lmp4.onrender.com/health
 - *Note: Hosted on Render free tier—first load may take ~30–60s while the server wakes up.*
+
+![Extractify Live Demo](demo.gif)
